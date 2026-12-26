@@ -1,0 +1,378 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Reusable Hardened Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrapAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'muhsakir844@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || (
+        isEmailVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidHash(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidEducationLevel(val) {
+      return val is string && val in [
+        'SMP/MTs',
+        'SMA/MA',
+        'Diploma (D1/D2/D3/D4)',
+        'Sarjana (S1)',
+        'Magister (S2)',
+        'Doktor (S3)',
+        'Lainnya'
+      ];
+    }
+
+    function isValidStatus(val) {
+      return val is string && val in ['pending', 'verified', 'rejected'];
+    }
+
+    function isValidYear(val) {
+      return val is number && val >= 1950 && val <= 2035;
+    }
+
+    function isValidOptionalYear(val) {
+      return val is number && (val == 0 || (val >= 1950 && val <= 2035));
+    }
+
+    function isValidPhotoUrl(val) {
+      return val is string && val.size() <= 60000 && (
+        val == '' ||
+        val.matches('^https://.*') ||
+        val.matches('^data:image/(jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$')
+      );
+    }
+
+    // ---------- Validation Blueprints ----------
+    function isValidAdmin(data, adminId) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt']) &&
+        data.uid is string && data.uid == adminId && data.uid.size() <= 128 && data.uid.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.email is string && data.email.size() >= 5 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 120 &&
+        data.role is string && data.role in ['super_admin', 'admin', 'verifier'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAlumniPublic(data) {
+      return data.keys().hasAll([
+          'alumniCode', 'fullName', 'graduationYear', 'lastEducation',
+          'major', 'university', 'universityEntryYear', 'universityGradYear',
+          'currentJob', 'photoUrl', 'isPublished', 'dataConsent',
+          'verificationStatus', 'verificationNote', 'dedupHash',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'alumniCode', 'fullName', 'graduationYear', 'lastEducation',
+          'major', 'university', 'universityEntryYear', 'universityGradYear',
+          'currentJob', 'photoUrl', 'isPublished', 'dataConsent',
+          'verificationStatus', 'verificationNote', 'dedupHash',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.alumniCode is string && data.alumniCode.size() >= 4 && data.alumniCode.size() <= 32 &&
+        data.alumniCode.matches('^MI-[0-9]{4}-[A-Z0-9]{4,8}$') &&
+        data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 120 &&
+        isValidYear(data.graduationYear) &&
+        isValidEducationLevel(data.lastEducation) &&
+        data.major is string && data.major.size() <= 120 &&
+        data.university is string && data.university.size() <= 150 &&
+        isValidOptionalYear(data.universityEntryYear) &&
+        isValidOptionalYear(data.universityGradYear) &&
+        data.currentJob is string && data.currentJob.size() <= 120 &&
+        isValidPhotoUrl(data.photoUrl) &&
+        data.isPublished is bool &&
+        data.dataConsent is bool &&
+        isValidStatus(data.verificationStatus) &&
+        data.verificationNote is string && data.verificationNote.size() <= 300 &&
+        isValidHash(data.dedupHash) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAlumniPrivate(data, alumniId) {
+      return data.keys().hasAll(['alumniId', 'birthDate', 'address', 'whatsapp', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['alumniId', 'birthDate', 'address', 'whatsapp', 'createdAt', 'updatedAt']) &&
+        data.alumniId is string && data.alumniId == alumniId && isValidId(data.alumniId) &&
+        data.birthDate is string && data.birthDate.size() <= 10 &&
+        (data.birthDate == '' || data.birthDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')) &&
+        data.address is string && data.address.size() <= 300 &&
+        data.whatsapp is string && data.whatsapp.size() <= 25 &&
+        (data.whatsapp == '' || data.whatsapp.matches('^[0-9+\\-\\s()]{6,25}$')) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEducationHistory(data) {
+      return data.keys().hasAll([
+          'alumniId', 'level', 'institution', 'major',
+          'entryYear', 'gradYear', 'isPublished', 'verificationStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'alumniId', 'level', 'institution', 'major',
+          'entryYear', 'gradYear', 'isPublished', 'verificationStatus',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.alumniId is string && isValidId(data.alumniId) &&
+        isValidEducationLevel(data.level) &&
+        data.institution is string && data.institution.size() <= 150 &&
+        data.major is string && data.major.size() <= 120 &&
+        isValidOptionalYear(data.entryYear) &&
+        isValidOptionalYear(data.gradYear) &&
+        data.isPublished is bool &&
+        isValidStatus(data.verificationStatus) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGraduationYear(data, yearId) {
+      return data.keys().hasAll(['year', 'label', 'verifiedCount', 'higherEdCount', 'updatedAt']) &&
+        data.keys().hasOnly(['year', 'label', 'verifiedCount', 'higherEdCount', 'updatedAt']) &&
+        isValidYear(data.year) &&
+        string(data.year) == yearId &&
+        data.label is string && data.label.size() >= 1 && data.label.size() <= 60 &&
+        data.verifiedCount is number && data.verifiedCount >= 0 && data.verifiedCount <= 100000 &&
+        data.higherEdCount is number && data.higherEdCount >= 0 && data.higherEdCount <= 100000 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVerification(data, alumniId) {
+      return data.keys().hasAll([
+          'alumniId', 'status', 'note', 'reviewerUid',
+          'reviewerEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'alumniId', 'status', 'note', 'reviewerUid',
+          'reviewerEmail', 'createdAt', 'updatedAt'
+        ]) &&
+        data.alumniId is string && data.alumniId == alumniId && isValidId(data.alumniId) &&
+        isValidStatus(data.status) &&
+        data.note is string && data.note.size() <= 300 &&
+        data.reviewerUid is string && data.reviewerUid.size() <= 128 &&
+        data.reviewerEmail is string && data.reviewerEmail.size() <= 160 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubmissionGuard(data, dedupHash) {
+      return data.keys().hasAll(['dedupHash', 'createdAt']) &&
+        data.keys().hasOnly(['dedupHash', 'createdAt']) &&
+        isValidHash(dedupHash) &&
+        data.dedupHash == dedupHash &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidPortalStats(data) {
+      return data.keys().hasAll([
+          'totalRegistered', 'totalVerified', 'totalHigherEd',
+          'totalUniversities', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'totalRegistered', 'totalVerified', 'totalHigherEd',
+          'totalUniversities', 'updatedAt'
+        ]) &&
+        data.totalRegistered is number && data.totalRegistered >= 0 && data.totalRegistered <= 500000 &&
+        data.totalVerified is number && data.totalVerified >= 0 && data.totalVerified <= 500000 &&
+        data.totalHigherEd is number && data.totalHigherEd >= 0 && data.totalHigherEd <= 500000 &&
+        data.totalUniversities is number && data.totalUniversities >= 0 && data.totalUniversities <= 50000 &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    // 1. Admins (RBAC Registry)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isAdmin() || (isEmailVerified() && request.auth.uid == adminId));
+      allow list: if isAdmin();
+      allow create: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming(), adminId) &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(adminId) && isAdmin() && isValidAdmin(incoming(), adminId) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().uid == existing().uid;
+      allow delete: if isValidId(adminId) && isBootstrapAdmin();
+    }
+
+    // 2. Alumni Public Profile (Zero PII)
+    match /alumni_public/{alumniId} {
+      allow get: if isValidId(alumniId) && (
+        isAdmin() ||
+        (existing().isPublished == true && existing().verificationStatus == 'verified')
+      );
+      allow list: if isAdmin() || (
+        resource.data.isPublished == true && resource.data.verificationStatus == 'verified'
+      );
+      allow create: if isValidId(alumniId) &&
+        isValidAlumniPublic(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        incoming().dataConsent == true && (
+          isAdmin() || (
+            incoming().verificationStatus == 'pending' &&
+            incoming().verificationNote == '' &&
+            existsAfter(/databases/$(database)/documents/alumni_private/$(alumniId)) &&
+            existsAfter(/databases/$(database)/documents/verifications/$(alumniId)) &&
+            existsAfter(/databases/$(database)/documents/submission_guards/$(incoming().dedupHash))
+          )
+        );
+      allow update: if isValidId(alumniId) &&
+        isValidAlumniPublic(incoming()) &&
+        isAdmin() &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().alumniCode == existing().alumniCode &&
+        incoming().dedupHash == existing().dedupHash &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'fullName', 'graduationYear', 'lastEducation', 'major',
+          'university', 'universityEntryYear', 'universityGradYear',
+          'currentJob', 'photoUrl', 'isPublished', 'dataConsent',
+          'verificationStatus', 'verificationNote', 'updatedAt'
+        ]);
+      allow delete: if isValidId(alumniId) && isAdmin();
+    }
+
+    // 3. Alumni Private PII (Admin Read/Write Only; Atomic Public Create)
+    match /alumni_private/{alumniId} {
+      allow get: if isValidId(alumniId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(alumniId) &&
+        isValidAlumniPrivate(incoming(), alumniId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() ||
+          existsAfter(/databases/$(database)/documents/alumni_public/$(alumniId))
+        );
+      allow update: if isValidId(alumniId) &&
+        isValidAlumniPrivate(incoming(), alumniId) &&
+        isAdmin() &&
+        incoming().alumniId == existing().alumniId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'birthDate', 'address', 'whatsapp', 'updatedAt'
+        ]);
+      allow delete: if isValidId(alumniId) && isAdmin();
+    }
+
+    // 4. Education History (Linked by alumniId)
+    match /education_history/{eduId} {
+      allow get: if isValidId(eduId) && (
+        isAdmin() ||
+        (existing().isPublished == true && existing().verificationStatus == 'verified')
+      );
+      allow list: if isAdmin() || (
+        resource.data.isPublished == true && resource.data.verificationStatus == 'verified'
+      );
+      allow create: if isValidId(eduId) &&
+        isValidEducationHistory(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().verificationStatus == 'pending' &&
+            existsAfter(/databases/$(database)/documents/alumni_public/$(incoming().alumniId))
+          )
+        );
+      allow update: if isValidId(eduId) &&
+        isValidEducationHistory(incoming()) &&
+        isAdmin() &&
+        incoming().alumniId == existing().alumniId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'level', 'institution', 'major', 'entryYear', 'gradYear',
+          'isPublished', 'verificationStatus', 'updatedAt'
+        ]);
+      allow delete: if isValidId(eduId) && isAdmin();
+    }
+
+    // 5. Graduation Years (Public aggregate stats)
+    match /graduation_years/{yearId} {
+      allow get: if isValidId(yearId);
+      allow list: if true;
+      allow create, update: if isValidId(yearId) &&
+        isAdmin() &&
+        isValidGraduationYear(incoming(), yearId) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(yearId) && isAdmin();
+    }
+
+    // 6. Verifications Audit Table
+    match /verifications/{alumniId} {
+      allow get: if isValidId(alumniId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(alumniId) &&
+        isValidVerification(incoming(), alumniId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          isAdmin() || (
+            incoming().status == 'pending' &&
+            incoming().note == '' &&
+            incoming().reviewerUid == '' &&
+            incoming().reviewerEmail == '' &&
+            existsAfter(/databases/$(database)/documents/alumni_public/$(alumniId))
+          )
+        );
+      allow update: if isValidId(alumniId) &&
+        isValidVerification(incoming(), alumniId) &&
+        isAdmin() &&
+        incoming().alumniId == existing().alumniId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'note', 'reviewerUid', 'reviewerEmail', 'updatedAt'
+        ]);
+      allow delete: if isValidId(alumniId) && isAdmin();
+    }
+
+    // 7. Submission Guards (SHA-256 anti-duplicate lock)
+    match /submission_guards/{dedupHash} {
+      allow get, list: if isAdmin();
+      allow create: if isValidSubmissionGuard(incoming(), dedupHash) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+
+    // 8. Portal Aggregate Stats (Public read, Admin sync)
+    match /portal_stats/{statId} {
+      allow get: if isValidId(statId);
+      allow list: if true;
+      allow create, update: if isValidId(statId) &&
+        isAdmin() &&
+        isValidPortalStats(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(statId) && isAdmin();
+    }
+  }
+}

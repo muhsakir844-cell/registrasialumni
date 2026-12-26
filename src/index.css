@@ -1,0 +1,70 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, Cambria, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-pesantren-deep: #0B3D2E;
+  --color-pesantren-forest: #0F4C3A;
+  --color-pesantren-emerald: #10B981;
+  --color-pesantren-emerald-dark: #047857;
+  --color-pesantren-gold: #B68B2E;
+  --color-pesantren-gold-light: #DFC06B;
+  --color-pesantren-paper: #FAF9F6;
+  --color-pesantren-stone: #F1EFEA;
+  --color-pesantren-ink: #14201B;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: var(--color-pesantren-paper);
+    color: var(--color-pesantren-ink);
+  }
+
+  .font-display {
+    font-family: var(--font-serif);
+    text-wrap: balance;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Subtle Islamic octagonal lattice accent strictly used as a refined architectural divider or framing backdrop */
+.islamic-lattice {
+  background-image:
+    radial-gradient(circle at 25px 25px, rgba(182, 139, 46, 0.14) 1px, transparent 0),
+    radial-gradient(circle at 0 0, rgba(11, 61, 46, 0.08) 1px, transparent 0);
+  background-size: 50px 50px;
+}
+
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .print-only {
+    display: block !important;
+  }
+  .print-card {
+    box-shadow: none !important;
+    border: 1px solid #d4d4d4 !important;
+    break-inside: avoid;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

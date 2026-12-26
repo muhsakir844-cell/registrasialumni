@@ -1,0 +1,390 @@
+{
+  "entities": {
+    "Admin": {
+      "title": "Admin",
+      "description": "Pengurus dan administrator Pondok Pesantren Miftahul Ihsan yang memiliki hak akses dashboard.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID admin."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Email Google terverifikasi milik admin."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Nama lengkap pengurus."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["super_admin", "admin", "verifier"],
+          "description": "Peran hak akses admin."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt"]
+    },
+    "AlumniPublic": {
+      "title": "AlumniPublic",
+      "description": "Data publik alumni yang aman ditampilkan pada direktori jika disetujui dan terverifikasi. Tidak memuat PII seperti tanggal lahir, alamat lengkap, atau nomor WhatsApp.",
+      "type": "object",
+      "properties": {
+        "alumniCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 32,
+          "pattern": "^MI-[0-9]{4}-[A-Z0-9]{4,8}$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "graduationYear": {
+          "type": "number"
+        },
+        "lastEducation": {
+          "type": "string",
+          "enum": [
+            "SMP/MTs",
+            "SMA/MA",
+            "Diploma (D1/D2/D3/D4)",
+            "Sarjana (S1)",
+            "Magister (S2)",
+            "Doktor (S3)",
+            "Lainnya"
+          ]
+        },
+        "major": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "university": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "universityEntryYear": {
+          "type": "number"
+        },
+        "universityGradYear": {
+          "type": "number"
+        },
+        "currentJob": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "photoUrl": {
+          "type": "string",
+          "maxLength": 60000
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "dataConsent": {
+          "type": "boolean"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"]
+        },
+        "verificationNote": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "dedupHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "alumniCode",
+        "fullName",
+        "graduationYear",
+        "lastEducation",
+        "major",
+        "university",
+        "universityEntryYear",
+        "universityGradYear",
+        "currentJob",
+        "photoUrl",
+        "isPublished",
+        "dataConsent",
+        "verificationStatus",
+        "verificationNote",
+        "dedupHash",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AlumniPrivate": {
+      "title": "AlumniPrivate",
+      "description": "Isolasi data pribadi sensitif alumni (tanggal lahir, alamat lengkap, nomor WhatsApp). Hanya dapat dibaca dan dikelola oleh Admin.",
+      "type": "object",
+      "properties": {
+        "alumniId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "birthDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 25
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["alumniId", "birthDate", "address", "whatsapp", "createdAt", "updatedAt"]
+    },
+    "EducationHistory": {
+      "title": "EducationHistory",
+      "description": "Riwayat pendidikan tinggi dan formal alumni yang terhubung dengan ID unik alumni.",
+      "type": "object",
+      "properties": {
+        "alumniId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "level": {
+          "type": "string",
+          "enum": [
+            "SMP/MTs",
+            "SMA/MA",
+            "Diploma (D1/D2/D3/D4)",
+            "Sarjana (S1)",
+            "Magister (S2)",
+            "Doktor (S3)",
+            "Lainnya"
+          ]
+        },
+        "institution": {
+          "type": "string",
+          "maxLength": 150
+        },
+        "major": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "entryYear": {
+          "type": "number"
+        },
+        "gradYear": {
+          "type": "number"
+        },
+        "isPublished": {
+          "type": "boolean"
+        },
+        "verificationStatus": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "alumniId",
+        "level",
+        "institution",
+        "major",
+        "entryYear",
+        "gradYear",
+        "isPublished",
+        "verificationStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GraduationYear": {
+      "title": "GraduationYear",
+      "description": "Rekapitulasi angkatan kelulusan Pondok Pesantren Miftahul Ihsan untuk statistik publik.",
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "verifiedCount": {
+          "type": "number"
+        },
+        "higherEdCount": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["year", "label", "verifiedCount", "higherEdCount", "updatedAt"]
+    },
+    "Verification": {
+      "title": "Verification",
+      "description": "Catatan status verifikasi pendaftaran alumni oleh pengurus pondok pesantren.",
+      "type": "object",
+      "properties": {
+        "alumniId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "verified", "rejected"]
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "reviewerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "reviewerEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "alumniId",
+        "status",
+        "note",
+        "reviewerUid",
+        "reviewerEmail",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SubmissionGuard": {
+      "title": "SubmissionGuard",
+      "description": "Penjaga duplikasi pendaftaran alumni berbasis hash SHA-256 tanpa menyimpan data pribadi.",
+      "type": "object",
+      "properties": {
+        "dedupHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["dedupHash", "createdAt"]
+    },
+    "PortalStats": {
+      "title": "PortalStats",
+      "description": "Ringkasan agregat statistik portal alumni publik (disinkronkan oleh admin).",
+      "type": "object",
+      "properties": {
+        "totalRegistered": {
+          "type": "number"
+        },
+        "totalVerified": {
+          "type": "number"
+        },
+        "totalHigherEd": {
+          "type": "number"
+        },
+        "totalUniversities": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "totalRegistered",
+        "totalVerified",
+        "totalHigherEd",
+        "totalUniversities",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Daftar administrator terotorisasi."
+    },
+    "/alumni_public/{alumniId}": {
+      "schema": { "$ref": "#/entities/AlumniPublic" },
+      "description": "Profil publik alumni (tanpa PII)."
+    },
+    "/alumni_private/{alumniId}": {
+      "schema": { "$ref": "#/entities/AlumniPrivate" },
+      "description": "Data pribadi sensitif alumni khusus admin."
+    },
+    "/education_history/{eduId}": {
+      "schema": { "$ref": "#/entities/EducationHistory" },
+      "description": "Riwayat pendidikan alumni terhubung via alumniId."
+    },
+    "/graduation_years/{yearId}": {
+      "schema": { "$ref": "#/entities/GraduationYear" },
+      "description": "Statistik publik alumni per tahun kelulusan."
+    },
+    "/verifications/{alumniId}": {
+      "schema": { "$ref": "#/entities/Verification" },
+      "description": "Catatan status verifikasi pendaftaran alumni."
+    },
+    "/submission_guards/{dedupHash}": {
+      "schema": { "$ref": "#/entities/SubmissionGuard" },
+      "description": "Mencegah duplikasi pendaftaran berdasarkan hash."
+    },
+    "/portal_stats/{statId}": {
+      "schema": { "$ref": "#/entities/PortalStats" },
+      "description": "Statistik agregat beranda."
+    }
+  }
+}
